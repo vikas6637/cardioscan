@@ -1,0 +1,658 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CardioScan — Heart Disease Risk Assessment</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@300;400;500&family=Syne:wght@400;600;700;800&family=DM+Sans:ital,wght@0,300;0,400;0,500;1,300&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #080c10;
+  --surface: #0e1419;
+  --surface2: #151c24;
+  --border: rgba(255,255,255,0.07);
+  --accent: #e84560;
+  --accent2: #ff8c69;
+  --safe: #2dcc8f;
+  --text: #e8edf2;
+  --muted: #5a6a7a;
+  --mono: 'DM Mono', monospace;
+  --display: 'Syne', sans-serif;
+  --body: 'DM Sans', sans-serif;
+}
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--body);
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  background-image:
+    linear-gradient(rgba(232,69,96,0.03) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(232,69,96,0.03) 1px, transparent 1px);
+  background-size: 40px 40px;
+  pointer-events: none;
+  z-index: 0;
+}
+.ecg-header {
+  position: fixed; top: 0; left: 0; right: 0; height: 3px;
+  background: linear-gradient(90deg, transparent 0%, var(--accent) 50%, transparent 100%);
+  background-size: 200% 100%;
+  animation: ecg-sweep 3s linear infinite;
+  z-index: 100;
+}
+@keyframes ecg-sweep {
+  0%   { background-position: -200% 0; }
+  100% { background-position: 200% 0; }
+}
+.shell {
+  position: relative; z-index: 1;
+  max-width: 1100px; margin: 0 auto;
+  padding: 60px 24px 80px;
+}
+header {
+  display: flex; align-items: flex-start; justify-content: space-between;
+  margin-bottom: 56px;
+  animation: fadeDown 0.6s ease both;
+}
+.logo { display: flex; align-items: center; gap: 14px; }
+.logo-icon {
+  width: 44px; height: 44px;
+  background: linear-gradient(135deg, var(--accent), var(--accent2));
+  border-radius: 12px; display: flex; align-items: center; justify-content: center;
+  font-size: 20px;
+  box-shadow: 0 0 24px rgba(232,69,96,0.4);
+}
+.logo-text h1 { font-family: var(--display); font-size: 22px; font-weight: 800; letter-spacing: -0.5px; }
+.logo-text p  { font-family: var(--mono); font-size: 11px; color: var(--muted); letter-spacing: 0.08em; text-transform: uppercase; margin-top: 2px; }
+.status-pill {
+  display: flex; align-items: center; gap: 8px;
+  padding: 8px 16px;
+  background: rgba(45,204,143,0.08); border: 1px solid rgba(45,204,143,0.2);
+  border-radius: 100px; font-family: var(--mono); font-size: 11px; color: var(--safe); letter-spacing: 0.05em;
+}
+.status-dot { width: 6px; height: 6px; background: var(--safe); border-radius: 50%; animation: pulse-dot 2s ease infinite; }
+@keyframes pulse-dot {
+  0%,100% { opacity:1; transform:scale(1); }
+  50%     { opacity:0.5; transform:scale(0.7); }
+}
+.main-grid {
+  display: grid;
+  grid-template-columns: 1fr 360px;
+  gap: 20px;
+  align-items: start;
+}
+.card {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: 20px; padding: 28px;
+  position: relative; overflow: hidden;
+}
+.card::before {
+  content: ''; position: absolute; top: 0; left: 0; right: 0; height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(255,255,255,0.1), transparent);
+}
+.card-label {
+  font-family: var(--mono); font-size: 10px; letter-spacing: 0.12em;
+  text-transform: uppercase; color: var(--muted); margin-bottom: 20px;
+  display: flex; align-items: center; gap: 8px;
+}
+.card-label::before { content: ''; width: 16px; height: 1px; background: var(--accent); }
+.form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.field { display: flex; flex-direction: column; gap: 8px; animation: fadeUp 0.5s ease both; }
+.field:nth-child(1)  { animation-delay: 0.05s; }
+.field:nth-child(2)  { animation-delay: 0.08s; }
+.field:nth-child(3)  { animation-delay: 0.11s; }
+.field:nth-child(4)  { animation-delay: 0.14s; }
+.field:nth-child(5)  { animation-delay: 0.17s; }
+.field:nth-child(6)  { animation-delay: 0.20s; }
+.field:nth-child(7)  { animation-delay: 0.23s; }
+.field:nth-child(8)  { animation-delay: 0.26s; }
+.field:nth-child(9)  { animation-delay: 0.29s; }
+.field:nth-child(10) { animation-delay: 0.32s; }
+.field:nth-child(11) { animation-delay: 0.35s; }
+.field:nth-child(12) { animation-delay: 0.38s; }
+.field:nth-child(13) { animation-delay: 0.41s; }
+.field.full { grid-column: span 2; }
+label { font-size: 11px; font-weight: 500; color: var(--muted); letter-spacing: 0.04em; text-transform: uppercase; }
+select {
+  background: var(--surface2); border: 1px solid var(--border);
+  border-radius: 10px; color: var(--text); font-family: var(--body);
+  font-size: 14px; padding: 11px 14px; outline: none; cursor: pointer;
+  transition: border-color 0.2s, box-shadow 0.2s;
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%235a6a7a' stroke-width='2'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat; background-position: right 12px center;
+  padding-right: 36px;
+}
+select:focus { border-color: rgba(232,69,96,0.5); box-shadow: 0 0 0 3px rgba(232,69,96,0.08); }
+select option { background: #1a2230; }
+
+/* ── Button row ── */
+.btn-row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 10px;
+  margin-top: 20px;
+  align-items: stretch;
+}
+
+/* ── Analyse button ── */
+.predict-btn {
+  width: 100%; padding: 16px;
+  background: linear-gradient(135deg, var(--accent), #c93050);
+  border: none; border-radius: 12px; color: white;
+  font-family: var(--display); font-size: 15px; font-weight: 700;
+  letter-spacing: 0.02em; cursor: pointer;
+  position: relative; overflow: hidden;
+  transition: transform 0.15s, box-shadow 0.2s;
+  box-shadow: 0 4px 20px rgba(232,69,96,0.3);
+}
+.predict-btn::before {
+  content: ''; position: absolute; inset: 0;
+  background: linear-gradient(135deg, rgba(255,255,255,0.15), transparent);
+  opacity: 0; transition: opacity 0.2s;
+}
+.predict-btn:hover { transform: translateY(-1px); box-shadow: 0 8px 28px rgba(232,69,96,0.45); }
+.predict-btn:hover::before { opacity: 1; }
+.predict-btn:active { transform: translateY(0); }
+.predict-btn.loading { pointer-events: none; opacity: 0.8; }
+.btn-inner { display: flex; align-items: center; justify-content: center; gap: 10px; }
+.spinner {
+  width: 16px; height: 16px;
+  border: 2px solid rgba(255,255,255,0.3); border-top-color: white;
+  border-radius: 50%; display: none;
+  animation: spin 0.7s linear infinite;
+}
+.predict-btn.loading .spinner { display: block; }
+.predict-btn.loading .btn-text { opacity: 0.7; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* ── Download PDF button ── */
+.pdf-btn {
+  padding: 16px 18px;
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: 12px; color: var(--muted);
+  font-family: var(--mono); font-size: 11px; font-weight: 500;
+  letter-spacing: 0.04em; cursor: pointer;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 5px;
+  transition: border-color 0.2s, color 0.2s, background 0.2s, transform 0.15s;
+  white-space: nowrap;
+  pointer-events: none;   /* disabled until a prediction is made */
+  opacity: 0.35;
+}
+.pdf-btn.ready {
+  pointer-events: auto;
+  opacity: 1;
+  border-color: rgba(232,69,96,0.3);
+  color: var(--text);
+  cursor: pointer;
+}
+.pdf-btn.ready:hover {
+  background: rgba(232,69,96,0.08);
+  border-color: rgba(232,69,96,0.55);
+  color: var(--accent);
+  transform: translateY(-1px);
+}
+.pdf-btn.ready:active { transform: translateY(0); }
+.pdf-btn.downloading { pointer-events: none; opacity: 0.7; }
+.pdf-icon { font-size: 18px; line-height: 1; }
+.pdf-label { font-size: 10px; }
+
+/* ── Right panel ── */
+.right-panel { display: flex; flex-direction: column; gap: 16px; position: sticky; top: 24px; }
+
+/* ── Risk gauge ── */
+.gauge-card { text-align: center; }
+.gauge-wrap { position: relative; width: 200px; height: 110px; margin: 20px auto 8px; }
+.gauge-svg { width: 200px; height: 110px; overflow: visible; }
+.gauge-track { fill: none; stroke: var(--surface2); stroke-width: 14; stroke-linecap: round; }
+.gauge-fill {
+  fill: none; stroke: var(--accent); stroke-width: 14; stroke-linecap: round;
+  stroke-dasharray: 314; stroke-dashoffset: 314;
+  transition: stroke-dashoffset 1.2s cubic-bezier(0.34,1.56,0.64,1), stroke 0.5s ease;
+  filter: drop-shadow(0 0 8px rgba(232,69,96,0.6));
+}
+.gauge-center { position: absolute; bottom: 0; left: 50%; transform: translateX(-50%); text-align: center; }
+.gauge-pct {
+  font-family: var(--display); font-size: 36px; font-weight: 800; line-height: 1;
+  background: linear-gradient(135deg, var(--accent), var(--accent2));
+  -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
+}
+.gauge-sub { font-family: var(--mono); font-size: 10px; color: var(--muted); letter-spacing: 0.08em; margin-top: 4px; }
+
+/* ── Result banner ── */
+.result-banner {
+  display: none; padding: 16px 20px; border-radius: 14px;
+  align-items: center; gap: 14px;
+  animation: popIn 0.4s cubic-bezier(0.34,1.56,0.64,1) both;
+}
+.result-banner.show { display: flex; }
+.result-banner.risk { background: rgba(232,69,96,0.1); border: 1px solid rgba(232,69,96,0.3); }
+.result-banner.safe { background: rgba(45,204,143,0.08); border: 1px solid rgba(45,204,143,0.25); }
+.result-icon { font-size: 28px; flex-shrink: 0; }
+.result-text strong { display: block; font-family: var(--display); font-size: 15px; font-weight: 700; margin-bottom: 3px; }
+.result-text span { font-size: 12px; color: var(--muted); line-height: 1.4; }
+.result-banner.risk .result-text strong { color: var(--accent); }
+.result-banner.safe .result-text strong { color: var(--safe); }
+
+/* ── Factor bars ── */
+.factor-row { display: flex; flex-direction: column; gap: 6px; margin-bottom: 14px; }
+.factor-row:last-child { margin-bottom: 0; }
+.factor-top { display: flex; justify-content: space-between; align-items: center; }
+.factor-name { font-size: 12px; color: var(--muted); font-weight: 500; }
+.factor-val  { font-family: var(--mono); font-size: 11px; color: var(--text); }
+.factor-bar-bg { height: 5px; background: var(--surface2); border-radius: 100px; overflow: hidden; }
+.factor-bar-fill { height: 100%; border-radius: 100px; width: 0%; transition: width 1s cubic-bezier(0.34,1.56,0.64,1); }
+
+/* ── Info chips ── */
+.info-card { display: flex; flex-direction: column; gap: 10px; }
+.info-chip { display: flex; align-items: center; gap: 12px; padding: 12px 14px; background: var(--surface2); border-radius: 10px; border: 1px solid var(--border); }
+.chip-icon { font-size: 18px; flex-shrink: 0; }
+.chip-text { font-size: 12px; color: var(--muted); line-height: 1.5; }
+.chip-text strong { display: block; color: var(--text); font-size: 13px; margin-bottom: 1px; }
+
+/* ── Animations ── */
+@keyframes fadeDown { from { opacity:0; transform:translateY(-16px); } to { opacity:1; transform:translateY(0); } }
+@keyframes fadeUp   { from { opacity:0; transform:translateY(12px); }  to { opacity:1; transform:translateY(0); } }
+@keyframes popIn    { from { opacity:0; transform:scale(0.92); }        to { opacity:1; transform:scale(1); } }
+
+@media (max-width: 768px) {
+  .main-grid { grid-template-columns: 1fr; }
+  .right-panel { position: static; order: -1; }
+  .gauge-wrap { width: 160px; height: 88px; }
+}
+</style>
+</head>
+<body>
+<div class="ecg-header"></div>
+<div class="shell">
+
+  <header>
+    <div class="logo">
+      <div class="logo-icon">🫀</div>
+      <div class="logo-text">
+        <h1>CardioScan</h1>
+        <p>Heart Risk Assessment System</p>
+      </div>
+    </div>
+    <div class="status-pill">
+      <div class="status-dot"></div>
+      Model Active
+    </div>
+  </header>
+
+  <div class="main-grid">
+
+    <!-- ── Left: Form ── -->
+    <div>
+      <div class="card" style="animation: fadeUp 0.5s ease both;">
+        <div class="card-label">Patient Parameters</div>
+        <div class="form-grid">
+
+          <div class="field">
+            <label for="age">Age</label>
+            <select id="age" name="age">
+              <script>for(let i=18;i<=100;i++) document.write(`<option value="${i}"${i===52?' selected':''}}>${i} yrs</option>`);</script>
+            </select>
+          </div>
+
+          <div class="field">
+            <label for="sex">Biological Sex</label>
+            <select id="sex" name="sex">
+              <option value="1">Male</option>
+              <option value="0">Female</option>
+            </select>
+          </div>
+
+          <div class="field">
+            <label for="cp">Chest Pain Type</label>
+            <select id="cp" name="cp">
+              <option value="0">Typical Angina</option>
+              <option value="1">Atypical Angina</option>
+              <option value="2">Non-anginal Pain</option>
+              <option value="3">Asymptomatic</option>
+            </select>
+          </div>
+
+          <div class="field">
+            <label for="trestbps">Resting BP (mm Hg)</label>
+            <select id="trestbps" name="trestbps">
+              <script>for(let i=90;i<=200;i++) document.write(`<option value="${i}"${i===125?' selected':''}}>${i}</option>`);</script>
+            </select>
+          </div>
+
+          <div class="field">
+            <label for="chol">Cholesterol (mg/dl)</label>
+            <select id="chol" name="chol">
+              <script>for(let i=120;i<=570;i++) document.write(`<option value="${i}"${i===212?' selected':''}}>${i}</option>`);</script>
+            </select>
+          </div>
+
+          <div class="field">
+            <label for="fbs">Fasting Blood Sugar &gt;120</label>
+            <select id="fbs" name="fbs">
+              <option value="0">False (≤120 mg/dl)</option>
+              <option value="1">True (&gt;120 mg/dl)</option>
+            </select>
+          </div>
+
+          <div class="field">
+            <label for="restecg">Resting ECG</label>
+            <select id="restecg" name="restecg">
+              <option value="0">Normal</option>
+              <option value="1">ST-T Abnormality</option>
+              <option value="2">LV Hypertrophy</option>
+            </select>
+          </div>
+
+          <div class="field">
+            <label for="thalach">Max Heart Rate</label>
+            <select id="thalach" name="thalach">
+              <script>for(let i=72;i<=202;i++) document.write(`<option value="${i}"${i===168?' selected':''}}>${i} bpm</option>`);</script>
+            </select>
+          </div>
+
+          <div class="field">
+            <label for="exang">Exercise-Induced Angina</label>
+            <select id="exang" name="exang">
+              <option value="0">No</option>
+              <option value="1">Yes</option>
+            </select>
+          </div>
+
+          <div class="field">
+            <label for="slope">ST Slope</label>
+            <select id="slope" name="slope">
+              <option value="0">Upsloping</option>
+              <option value="1">Flat</option>
+              <option value="2">Downsloping</option>
+            </select>
+          </div>
+
+          <div class="field">
+            <label for="ca">Major Vessels (0–4)</label>
+            <select id="ca" name="ca">
+              <script>for(let i=0;i<=4;i++) document.write(`<option value="${i}">${i}</option>`);</script>
+            </select>
+          </div>
+
+          <div class="field">
+            <label for="thal">Thalassemia</label>
+            <select id="thal" name="thal">
+              <option value="0">Normal</option>
+              <option value="1">Fixed Defect</option>
+              <option value="2">Reversible Defect</option>
+              <option value="3">Not Described</option>
+            </select>
+          </div>
+
+          <div class="field full">
+            <label for="oldpeak">ST Depression (Oldpeak)</label>
+            <select id="oldpeak" name="oldpeak">
+              <script>for(let i=0;i<=65;i++){let v=(i/10).toFixed(1);document.write(`<option value="${v}">${v}</option>`);}</script>
+            </select>
+          </div>
+
+        </div><!-- /form-grid -->
+
+        <!-- ── Buttons ── -->
+        <div class="btn-row">
+          <button class="predict-btn" id="predictBtn" onclick="runPrediction()">
+            <div class="btn-inner">
+              <div class="spinner"></div>
+              <span class="btn-text">Analyse Risk →</span>
+            </div>
+          </button>
+
+          <button class="pdf-btn" id="pdfBtn" onclick="downloadReport()" title="Download PDF Report">
+            <span class="pdf-icon">📄</span>
+            <span class="pdf-label">Download<br>Report</span>
+          </button>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- ── Right panel ── -->
+    <div class="right-panel">
+
+      <!-- Risk gauge -->
+      <div class="card gauge-card" style="animation: fadeUp 0.5s 0.15s ease both;">
+        <div class="card-label">Risk Score</div>
+        <div class="gauge-wrap">
+          <svg class="gauge-svg" viewBox="0 0 200 110">
+            <path class="gauge-track" d="M 20 100 A 80 80 0 0 1 180 100"/>
+            <path class="gauge-fill" id="gaugeFill" d="M 20 100 A 80 80 0 0 1 180 100" pathLength="314"/>
+          </svg>
+          <div class="gauge-center">
+            <div class="gauge-pct" id="gaugePct">—</div>
+            <div class="gauge-sub">RISK INDEX</div>
+          </div>
+        </div>
+        <div style="display:flex;justify-content:space-between;padding:0 16px;margin-top:4px;">
+          <span style="font-family:var(--mono);font-size:10px;color:var(--safe)">LOW</span>
+          <span style="font-family:var(--mono);font-size:10px;color:var(--accent)">HIGH</span>
+        </div>
+      </div>
+
+      <!-- Result banner -->
+      <div class="result-banner" id="resultBanner">
+        <div class="result-icon" id="resultIcon">—</div>
+        <div class="result-text">
+          <strong id="resultTitle">—</strong>
+          <span id="resultDesc">—</span>
+        </div>
+      </div>
+
+      <!-- Key factor bars -->
+      <div class="card factors-card" style="animation: fadeUp 0.5s 0.25s ease both;">
+        <div class="card-label">Key Indicators</div>
+        <div class="factor-row">
+          <div class="factor-top"><span class="factor-name">Max Heart Rate</span><span class="factor-val" id="fThalach">—</span></div>
+          <div class="factor-bar-bg"><div class="factor-bar-fill" id="bThalach" style="background:linear-gradient(90deg,#6366f1,#818cf8);"></div></div>
+        </div>
+        <div class="factor-row">
+          <div class="factor-top"><span class="factor-name">Cholesterol</span><span class="factor-val" id="fChol">—</span></div>
+          <div class="factor-bar-bg"><div class="factor-bar-fill" id="bChol" style="background:linear-gradient(90deg,#f59e0b,#fbbf24);"></div></div>
+        </div>
+        <div class="factor-row">
+          <div class="factor-top"><span class="factor-name">Resting BP</span><span class="factor-val" id="fBp">—</span></div>
+          <div class="factor-bar-bg"><div class="factor-bar-fill" id="bBp" style="background:linear-gradient(90deg,#e84560,#ff8c69);"></div></div>
+        </div>
+        <div class="factor-row">
+          <div class="factor-top"><span class="factor-name">Age</span><span class="factor-val" id="fAge">—</span></div>
+          <div class="factor-bar-bg"><div class="factor-bar-fill" id="bAge" style="background:linear-gradient(90deg,#2dcc8f,#34d399);"></div></div>
+        </div>
+        <div class="factor-row">
+          <div class="factor-top"><span class="factor-name">ST Depression</span><span class="factor-val" id="fOldpeak">—</span></div>
+          <div class="factor-bar-bg"><div class="factor-bar-fill" id="bOldpeak" style="background:linear-gradient(90deg,#ec4899,#f472b6);"></div></div>
+        </div>
+      </div>
+
+      <!-- Info card -->
+      <div class="card info-card" style="animation: fadeUp 0.5s 0.3s ease both;">
+        <div class="card-label">About This Tool</div>
+        <div class="info-chip">
+          <span class="chip-icon">🤖</span>
+          <span class="chip-text"><strong>Gradient Boosting</strong>Trained on Cleveland Heart Disease Dataset</span>
+        </div>
+        <div class="info-chip">
+          <span class="chip-icon">⚠️</span>
+          <span class="chip-text"><strong>Not Medical Advice</strong>For educational / demo purposes only</span>
+        </div>
+        <div class="info-chip">
+          <span class="chip-icon">📊</span>
+          <span class="chip-text"><strong>1,025 Training Samples</strong>Optimised for recall (sensitivity)</span>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<script>
+// Stores the last submitted input so the PDF button can re-use it
+let lastInput = null;
+
+async function runPrediction() {
+  const btn = document.getElementById('predictBtn');
+  btn.classList.add('loading');
+  btn.querySelector('.btn-text').textContent = 'Analysing…';
+
+  const fields = ['age','sex','cp','trestbps','chol','fbs','restecg',
+                  'thalach','exang','oldpeak','slope','ca','thal'];
+  const data = {};
+  fields.forEach(f => { data[f] = Number(document.getElementById(f).value); });
+
+  updateBars(data);
+
+  try {
+    const res    = await fetch('/predict', {
+      method: 'POST',
+      headers: {'Content-Type':'application/json'},
+      body: JSON.stringify(data)
+    });
+    const result = await res.json();
+    if (result.error) { showError(result.error); return; }
+
+    const prob = result.probability_disease ?? (result.Disease ? 0.75 : 0.2);
+    updateGauge(prob);
+    showResult(result.Disease, prob);
+
+    // Save input + result, enable the PDF button
+    lastInput = { data, prob, hasDisease: result.Disease };
+    const pdfBtn = document.getElementById('pdfBtn');
+    pdfBtn.classList.add('ready');
+
+  } catch(err) {
+    console.error(err);
+    showError('Connection error. Please try again.');
+  } finally {
+    btn.classList.remove('loading');
+    btn.querySelector('.btn-text').textContent = 'Analyse Risk →';
+  }
+}
+
+async function downloadReport() {
+  if (!lastInput) return;
+
+  const pdfBtn = document.getElementById('pdfBtn');
+  pdfBtn.classList.add('downloading');
+  pdfBtn.querySelector('.pdf-label').innerHTML = 'Generating…';
+
+  try {
+    const res = await fetch('/report', {
+      method: 'POST',
+      headers: {'Content-Type':'application/json'},
+      body: JSON.stringify(lastInput.data)
+    });
+
+    if (!res.ok) {
+      const err = await res.json();
+      alert('Report error: ' + (err.error || 'Unknown error'));
+      return;
+    }
+
+    // Trigger browser download
+    const blob     = await res.blob();
+    const url      = URL.createObjectURL(blob);
+    const a        = document.createElement('a');
+    const filename = `CardioScan_Report_${new Date().toISOString().slice(0,10)}.pdf`;
+    a.href = url; a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+
+  } catch(err) {
+    console.error(err);
+    alert('Could not generate report. Please try again.');
+  } finally {
+    pdfBtn.classList.remove('downloading');
+    pdfBtn.querySelector('.pdf-label').innerHTML = 'Download<br>Report';
+  }
+}
+
+function updateGauge(prob) {
+  const pct    = Math.round(prob * 100);
+  const fill   = document.getElementById('gaugeFill');
+  const label  = document.getElementById('gaugePct');
+  const offset = 314 - (314 * prob);
+  fill.style.strokeDashoffset = offset;
+  fill.style.stroke  = prob < 0.3 ? '#2dcc8f' : prob < 0.6 ? '#f59e0b' : '#e84560';
+  fill.style.filter  = prob < 0.3
+    ? 'drop-shadow(0 0 8px rgba(45,204,143,0.6))'
+    : prob < 0.6
+      ? 'drop-shadow(0 0 8px rgba(245,158,11,0.6))'
+      : 'drop-shadow(0 0 8px rgba(232,69,96,0.6))';
+  let start = 0;
+  const step = () => {
+    start += Math.ceil((pct - start) / 6);
+    label.textContent = start + '%';
+    if (start < pct) requestAnimationFrame(step);
+    else label.textContent = pct + '%';
+  };
+  requestAnimationFrame(step);
+}
+
+function showResult(hasDisease, prob) {
+  const banner = document.getElementById('resultBanner');
+  const icon   = document.getElementById('resultIcon');
+  const title  = document.getElementById('resultTitle');
+  const desc   = document.getElementById('resultDesc');
+  banner.classList.remove('show','risk','safe');
+  void banner.offsetWidth;
+  if (hasDisease) {
+    banner.classList.add('show','risk');
+    icon.textContent  = '⚠️';
+    title.textContent = 'Elevated Risk Detected';
+    desc.textContent  = `${Math.round(prob*100)}% probability of heart disease. Please consult a cardiologist.`;
+  } else {
+    banner.classList.add('show','safe');
+    icon.textContent  = '✅';
+    title.textContent = 'Low Risk Profile';
+    desc.textContent  = `${Math.round(prob*100)}% probability detected. Maintain a healthy lifestyle.`;
+  }
+}
+
+function updateBars(data) {
+  const thalach = data.thalach;
+  document.getElementById('fThalach').textContent = thalach + ' bpm';
+  document.getElementById('bThalach').style.width = ((thalach-72)/130*100) + '%';
+
+  const chol = data.chol;
+  document.getElementById('fChol').textContent = chol + ' mg/dl';
+  document.getElementById('bChol').style.width = ((chol-120)/450*100) + '%';
+
+  const bp = data.trestbps;
+  document.getElementById('fBp').textContent = bp + ' mmHg';
+  document.getElementById('bBp').style.width = ((bp-90)/110*100) + '%';
+
+  const age = data.age;
+  document.getElementById('fAge').textContent = age + ' yrs';
+  document.getElementById('bAge').style.width = ((age-18)/82*100) + '%';
+
+  const op = data.oldpeak;
+  document.getElementById('fOldpeak').textContent = op.toFixed(1);
+  document.getElementById('bOldpeak').style.width = (op/6.5*100) + '%';
+}
+
+function showError(msg) {
+  const banner = document.getElementById('resultBanner');
+  banner.classList.remove('show','risk','safe');
+  void banner.offsetWidth;
+  banner.classList.add('show','risk');
+  document.getElementById('resultIcon').textContent  = '❌';
+  document.getElementById('resultTitle').textContent = 'Error';
+  document.getElementById('resultDesc').textContent  = msg;
+}
+</script>
+</body>
+</html>

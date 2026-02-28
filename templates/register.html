@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CardioScan — Register</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Syne:wght@700;800&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#080c10;--surface:#0e1419;--surface2:#151c24;
+  --border:rgba(255,255,255,0.07);
+  --accent:#e84560;--accent2:#ff8c69;--safe:#2dcc8f;
+  --text:#e8edf2;--muted:#5a6a7a;
+  --mono:'DM Mono',monospace;--display:'Syne',sans-serif;--body:'DM Sans',sans-serif;
+}
+*{margin:0;padding:0;box-sizing:border-box;}
+body{background:var(--bg);color:var(--text);font-family:var(--body);min-height:100vh;
+  display:flex;align-items:center;justify-content:center;padding:24px;}
+body::before{
+  content:'';position:fixed;inset:0;pointer-events:none;
+  background-image:linear-gradient(rgba(232,69,96,.03) 1px,transparent 1px),
+    linear-gradient(90deg,rgba(232,69,96,.03) 1px,transparent 1px);
+  background-size:40px 40px;
+}
+.ecg{position:fixed;top:0;left:0;right:0;height:3px;
+  background:linear-gradient(90deg,transparent,var(--accent),transparent);
+  background-size:200% 100%;animation:sweep 3s linear infinite;}
+@keyframes sweep{0%{background-position:-200% 0}100%{background-position:200% 0}}
+.card{
+  position:relative;z-index:1;
+  background:var(--surface);border:1px solid var(--border);
+  border-radius:24px;padding:40px;width:100%;max-width:440px;
+  animation:fadeUp .5s ease both;
+}
+.card::before{content:'';position:absolute;top:0;left:0;right:0;height:1px;
+  background:linear-gradient(90deg,transparent,rgba(255,255,255,.1),transparent);}
+@keyframes fadeUp{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:translateY(0)}}
+.logo{display:flex;align-items:center;gap:14px;margin-bottom:28px;}
+.logo-icon{width:44px;height:44px;background:linear-gradient(135deg,var(--accent),var(--accent2));
+  border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:20px;
+  box-shadow:0 0 24px rgba(232,69,96,.4);}
+.logo-text h1{font-family:var(--display);font-size:20px;font-weight:800;letter-spacing:-.5px;}
+.logo-text p{font-family:var(--mono);font-size:10px;color:var(--muted);letter-spacing:.08em;text-transform:uppercase;margin-top:2px;}
+h2{font-family:var(--display);font-size:22px;font-weight:700;margin-bottom:6px;}
+.subtitle{font-size:13px;color:var(--muted);margin-bottom:24px;}
+.flash{padding:10px 14px;border-radius:10px;font-size:13px;margin-bottom:16px;}
+.flash.error{background:rgba(232,69,96,.1);border:1px solid rgba(232,69,96,.3);color:var(--accent);}
+.flash.success{background:rgba(45,204,143,.08);border:1px solid rgba(45,204,143,.25);color:var(--safe);}
+.field{display:flex;flex-direction:column;gap:7px;margin-bottom:14px;}
+label{font-size:11px;font-weight:500;color:var(--muted);letter-spacing:.05em;text-transform:uppercase;}
+input,select{
+  background:var(--surface2);border:1px solid var(--border);border-radius:10px;
+  color:var(--text);font-family:var(--body);font-size:14px;padding:12px 14px;
+  outline:none;transition:border-color .2s,box-shadow .2s;width:100%;
+  appearance:none;
+}
+input:focus,select:focus{border-color:rgba(232,69,96,.5);box-shadow:0 0 0 3px rgba(232,69,96,.08);}
+input::placeholder{color:var(--muted);}
+select option{background:#1a2230;}
+
+/* Role selector pills */
+.role-group{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px;}
+.role-option{position:relative;}
+.role-option input[type=radio]{position:absolute;opacity:0;width:0;height:0;}
+.role-label{
+  display:flex;flex-direction:column;align-items:center;gap:6px;
+  padding:14px;background:var(--surface2);border:1px solid var(--border);
+  border-radius:12px;cursor:pointer;transition:all .2s;text-align:center;
+}
+.role-label .role-icon{font-size:24px;}
+.role-label .role-name{font-family:var(--mono);font-size:11px;letter-spacing:.05em;color:var(--muted);}
+.role-option input:checked + .role-label{
+  border-color:rgba(232,69,96,.5);background:rgba(232,69,96,.08);
+}
+.role-option input:checked + .role-label .role-name{color:var(--accent);}
+
+/* Doctor code field — hidden unless doctor selected */
+#doctorCodeField{display:none;margin-bottom:14px;}
+#doctorCodeField.show{display:block;}
+.hint{font-size:11px;color:var(--muted);margin-top:4px;}
+
+.btn{
+  width:100%;padding:14px;margin-top:4px;
+  background:linear-gradient(135deg,var(--accent),#c93050);
+  border:none;border-radius:12px;color:white;
+  font-family:var(--display);font-size:15px;font-weight:700;
+  cursor:pointer;transition:transform .15s,box-shadow .2s;
+  box-shadow:0 4px 20px rgba(232,69,96,.3);
+}
+.btn:hover{transform:translateY(-1px);box-shadow:0 8px 28px rgba(232,69,96,.45);}
+.divider{display:flex;align-items:center;gap:12px;margin:18px 0;color:var(--muted);font-size:12px;}
+.divider::before,.divider::after{content:'';flex:1;height:1px;background:var(--border);}
+.link-btn{
+  display:block;width:100%;padding:12px;
+  background:var(--surface2);border:1px solid var(--border);border-radius:12px;
+  color:var(--muted);font-family:var(--mono);font-size:12px;
+  text-align:center;text-decoration:none;letter-spacing:.03em;
+  transition:border-color .2s,color .2s;
+}
+.link-btn:hover{border-color:rgba(232,69,96,.4);color:var(--text);}
+</style>
+</head>
+<body>
+<div class="ecg"></div>
+<div class="card">
+  <div class="logo">
+    <div class="logo-icon">🫀</div>
+    <div class="logo-text">
+      <h1>CardioScan</h1>
+      <p>Heart Risk Assessment</p>
+    </div>
+  </div>
+
+  <h2>Create account</h2>
+  <p class="subtitle">Join CardioScan to track your heart health</p>
+
+  {% with messages = get_flashed_messages(with_categories=true) %}
+    {% for cat, msg in messages %}
+      <div class="flash {{ cat }}">{{ msg }}</div>
+    {% endfor %}
+  {% endwith %}
+
+  <form method="POST" id="registerForm">
+
+    <!-- Role selection -->
+    <div class="field">
+      <label>I am a</label>
+      <div class="role-group">
+        <div class="role-option">
+          <input type="radio" name="role" id="rolePatient" value="patient" checked onchange="toggleDoctorCode()">
+          <label class="role-label" for="rolePatient">
+            <span class="role-icon">🧑‍⚕️</span>
+            <span class="role-name">PATIENT</span>
+          </label>
+        </div>
+        <div class="role-option">
+          <input type="radio" name="role" id="roleDoctor" value="doctor" onchange="toggleDoctorCode()">
+          <label class="role-label" for="roleDoctor">
+            <span class="role-icon">👨‍⚕️</span>
+            <span class="role-name">DOCTOR</span>
+          </label>
+        </div>
+      </div>
+    </div>
+
+    <div class="field" id="doctorCodeField">
+      <label for="doctor_code">Doctor Registration Code</label>
+      <input id="doctor_code" name="doctor_code" type="password" placeholder="Enter code provided by admin">
+      <span class="hint">Contact your administrator for the registration code.</span>
+    </div>
+
+    <div class="field">
+      <label for="username">Username</label>
+      <input id="username" name="username" type="text" placeholder="Choose a username" required>
+    </div>
+    <div class="field">
+      <label for="email">Email</label>
+      <input id="email" name="email" type="email" placeholder="your@email.com" required>
+    </div>
+    <div class="field">
+      <label for="password">Password</label>
+      <input id="password" name="password" type="password" placeholder="Min. 6 characters" required>
+    </div>
+    <div class="field">
+      <label for="confirm">Confirm Password</label>
+      <input id="confirm" name="confirm" type="password" placeholder="Repeat your password" required>
+    </div>
+
+    <button class="btn" type="submit">Create Account →</button>
+  </form>
+
+  <div class="divider">already have an account?</div>
+  <a class="link-btn" href="{{ url_for('auth.login') }}">Sign In</a>
+</div>
+
+<script>
+function toggleDoctorCode() {
+  const isDoctor = document.getElementById('roleDoctor').checked;
+  document.getElementById('doctorCodeField').classList.toggle('show', isDoctor);
+}
+</script>
+</body>
+</html>

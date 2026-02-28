@@ -1,0 +1,349 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CardioScan — ECG Report</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Syne:wght@700;800&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+:root{
+  --accent:#e84560;--safe:#2dcc8f;--warn:#f59e0b;
+  --dark:#0a0f14;--mid:#1a2230;--light:#f0f4f8;
+  --text:#1a2230;--muted:#6b7c93;
+  --risk-color:{% if pred.has_disease %}#e84560{% else %}#2dcc8f{% endif %};
+}
+*{margin:0;padding:0;box-sizing:border-box;}
+body{background:var(--dark);display:flex;align-items:center;justify-content:center;
+  min-height:100vh;padding:24px;font-family:'DM Sans',sans-serif;}
+
+/* Print button — hidden when printing */
+.print-bar{position:fixed;top:0;left:0;right:0;background:rgba(14,20,25,.95);
+  padding:12px 28px;display:flex;align-items:center;justify-content:space-between;
+  z-index:100;border-bottom:1px solid rgba(255,255,255,.08);}
+.print-bar span{color:#e8edf2;font-size:13px;font-family:'DM Mono',monospace;letter-spacing:.04em;}
+.print-btn{padding:9px 20px;background:var(--accent);border:none;border-radius:8px;
+  color:white;font-family:'Syne',sans-serif;font-size:13px;font-weight:700;cursor:pointer;
+  transition:opacity .2s;}
+.print-btn:hover{opacity:.85;}
+.back-btn{padding:9px 16px;background:transparent;border:1px solid rgba(255,255,255,.15);
+  border-radius:8px;color:#8a9aaa;font-family:'DM Mono',monospace;font-size:11px;
+  cursor:pointer;text-decoration:none;transition:all .2s;}
+.back-btn:hover{border-color:rgba(255,255,255,.3);color:#e8edf2;}
+
+/* A4 paper */
+.paper{
+  background:white;width:210mm;min-height:297mm;
+  padding:16mm 18mm;margin-top:56px;
+  box-shadow:0 20px 80px rgba(0,0,0,.6);
+  position:relative;overflow:hidden;
+}
+
+/* ECG grid background */
+.paper::before{
+  content:'';position:absolute;inset:0;
+  background-image:
+    linear-gradient(rgba(232,69,96,.06) 1px,transparent 1px),
+    linear-gradient(90deg,rgba(232,69,96,.06) 1px,transparent 1px),
+    linear-gradient(rgba(232,69,96,.03) 1px,transparent 1px),
+    linear-gradient(90deg,rgba(232,69,96,.03) 1px,transparent 1px);
+  background-size:20mm 20mm,20mm 20mm,4mm 4mm,4mm 4mm;
+  pointer-events:none;
+}
+
+.content{position:relative;z-index:1;}
+
+/* Header */
+.report-header{display:flex;align-items:flex-start;justify-content:space-between;
+  padding-bottom:8mm;border-bottom:2px solid var(--dark);margin-bottom:8mm;}
+.logo-area{display:flex;align-items:center;gap:10px;}
+.logo-icon{width:40px;height:40px;background:linear-gradient(135deg,#e84560,#ff8c69);
+  border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:20px;}
+.logo-name{font-family:'Syne',sans-serif;font-size:20px;font-weight:800;color:var(--dark);}
+.logo-sub{font-family:'DM Mono',monospace;font-size:9px;color:var(--muted);
+  letter-spacing:.1em;text-transform:uppercase;}
+.report-meta{text-align:right;}
+.report-title{font-family:'Syne',sans-serif;font-size:13px;font-weight:700;
+  color:var(--dark);letter-spacing:.02em;}
+.report-date{font-family:'DM Mono',monospace;font-size:10px;color:var(--muted);margin-top:3px;}
+.report-id{font-family:'DM Mono',monospace;font-size:9px;color:var(--muted);margin-top:2px;}
+
+/* ECG strip */
+.ecg-strip{
+  background:var(--dark);border-radius:8px;padding:12px 16px;margin-bottom:8mm;
+  position:relative;overflow:hidden;height:72px;
+}
+.ecg-strip-label{position:absolute;top:8px;left:12px;font-family:'DM Mono',monospace;
+  font-size:9px;color:rgba(255,255,255,.4);letter-spacing:.08em;text-transform:uppercase;}
+.ecg-strip-label span{color:var(--risk-color);}
+.ecg-line{position:absolute;bottom:12px;left:0;right:0;height:48px;}
+.ecg-svg{width:100%;height:48px;}
+.ecg-path{fill:none;stroke:var(--risk-color);stroke-width:1.5;
+  stroke-dasharray:1200;stroke-dashoffset:1200;
+  animation:draw-ecg 3s ease forwards;}
+@keyframes draw-ecg{to{stroke-dashoffset:0}}
+.ecg-glow{fill:none;stroke:var(--risk-color);stroke-width:4;opacity:.15;
+  stroke-dasharray:1200;stroke-dashoffset:1200;
+  animation:draw-ecg 3s ease forwards;}
+
+/* Risk banner */
+.risk-banner{
+  border-radius:10px;padding:14px 20px;margin-bottom:8mm;
+  display:flex;align-items:center;justify-content:space-between;
+  background:{% if pred.has_disease %}#fff0f3{% else %}#f0fdf8{% endif %};
+  border-left:5px solid var(--risk-color);
+}
+.risk-label{font-family:'Syne',sans-serif;font-size:16px;font-weight:800;
+  color:var(--risk-color);}
+.risk-pct{font-family:'Syne',sans-serif;font-size:28px;font-weight:800;
+  color:var(--risk-color);}
+.risk-sub{font-size:10px;color:var(--muted);font-family:'DM Mono',monospace;
+  letter-spacing:.06em;text-transform:uppercase;margin-top:2px;}
+
+/* Section heading */
+.section-title{font-family:'DM Mono',monospace;font-size:9px;letter-spacing:.14em;
+  text-transform:uppercase;color:var(--muted);margin-bottom:5mm;
+  display:flex;align-items:center;gap:8px;}
+.section-title::after{content:'';flex:1;height:1px;background:#dee2e6;}
+
+/* Vitals grid */
+.vitals-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:3mm;margin-bottom:8mm;}
+.vital-box{
+  border:1px solid #dee2e6;border-radius:8px;padding:8px 10px;background:white;
+  position:relative;overflow:hidden;
+}
+.vital-box::before{content:'';position:absolute;top:0;left:0;right:0;height:2px;}
+.vital-box.high::before{background:#e84560;}
+.vital-box.moderate::before{background:#f59e0b;}
+.vital-box.normal::before{background:#2dcc8f;}
+.vital-label{font-family:'DM Mono',monospace;font-size:8px;letter-spacing:.07em;
+  text-transform:uppercase;color:var(--muted);margin-bottom:4px;}
+.vital-value{font-family:'Syne',sans-serif;font-size:17px;font-weight:700;color:var(--dark);}
+.vital-unit{font-size:9px;color:var(--muted);font-family:'DM Mono',monospace;margin-left:2px;}
+.vital-status{font-family:'DM Mono',monospace;font-size:8px;margin-top:3px;font-weight:600;}
+.vital-status.high{color:#e84560;}
+.vital-status.moderate{color:#f59e0b;}
+.vital-status.normal{color:#2dcc8f;}
+
+/* Parameters table */
+.params-table{width:100%;border-collapse:collapse;margin-bottom:8mm;}
+.params-table th{font-family:'DM Mono',monospace;font-size:8px;letter-spacing:.08em;
+  text-transform:uppercase;color:var(--muted);padding:5px 8px;border-bottom:1px solid #dee2e6;
+  text-align:left;background:#f8fafc;}
+.params-table td{padding:6px 8px;font-size:11px;border-bottom:1px solid #f0f4f8;color:var(--text);}
+.params-table tr:last-child td{border-bottom:none;}
+.params-table td:nth-child(even){font-family:'DM Mono',monospace;font-size:10px;}
+
+/* Explanation */
+.explanation{background:#f8fafc;border-radius:8px;padding:12px 14px;margin-bottom:8mm;}
+.explanation-title{font-family:'DM Mono',monospace;font-size:9px;letter-spacing:.1em;
+  text-transform:uppercase;color:var(--muted);margin-bottom:8px;}
+.factor-item{display:flex;align-items:flex-start;gap:8px;margin-bottom:6px;font-size:11px;}
+.factor-item:last-child{margin-bottom:0;}
+.factor-dot{width:7px;height:7px;border-radius:50%;flex-shrink:0;margin-top:3px;}
+.factor-dot.high{background:#e84560;}
+.factor-dot.moderate{background:#f59e0b;}
+.factor-dot.normal{background:#2dcc8f;}
+
+/* Footer */
+.report-footer{
+  margin-top:auto;padding-top:6mm;border-top:1px solid #dee2e6;
+  display:flex;justify-content:space-between;align-items:flex-end;
+}
+.disclaimer{font-size:8px;color:var(--muted);font-family:'DM Mono',monospace;
+  line-height:1.5;max-width:140mm;}
+.footer-right{text-align:right;font-family:'DM Mono',monospace;font-size:9px;color:var(--muted);}
+
+@media print{
+  body{background:white;padding:0;}
+  .print-bar{display:none;}
+  .paper{margin:0;box-shadow:none;width:100%;min-height:auto;}
+  .ecg-path,.ecg-glow{animation:none;stroke-dashoffset:0;}
+}
+</style>
+</head>
+<body>
+
+<div class="print-bar">
+  <a class="back-btn" href="javascript:history.back()">← Back</a>
+  <span>ECG Report — {{ pred.user.username }} · Scan #{{ pred.id }}</span>
+  <button class="print-btn" onclick="window.print()">🖨 Print / Save PDF</button>
+</div>
+
+<div class="paper">
+<div class="content">
+
+  <!-- Header -->
+  <div class="report-header">
+    <div class="logo-area">
+      <div class="logo-icon">🫀</div>
+      <div>
+        <div class="logo-name">CardioScan</div>
+        <div class="logo-sub">Heart Disease Risk Assessment</div>
+      </div>
+    </div>
+    <div class="report-meta">
+      <div class="report-title">ECG-Style Risk Report</div>
+      <div class="report-date">{{ pred.created_at.strftime('%d %B %Y, %I:%M %p') }}</div>
+      <div class="report-id">Report ID: CS-{{ '%05d' % pred.id }} · Patient: {{ pred.user.username }}</div>
+    </div>
+  </div>
+
+  <!-- Animated ECG strip -->
+  <div class="ecg-strip">
+    <div class="ecg-strip-label">Lead II ECG Simulation · Risk: <span>{{ '%.1f' % (pred.probability * 100) }}%</span></div>
+    <div class="ecg-line">
+      <svg class="ecg-svg" viewBox="0 0 800 48" preserveAspectRatio="none">
+        <!-- Repeating PQRST-style waveform -->
+        <path class="ecg-glow" d="
+          M0,24 L30,24 L35,20 L40,24 L50,24 L55,8 L58,40 L62,4 L66,44 L70,24 L80,24 L85,18 L90,24
+          L120,24 L125,20 L130,24 L140,24 L145,8 L148,40 L152,4 L156,44 L160,24 L170,24 L175,18 L180,24
+          L210,24 L215,20 L220,24 L230,24 L235,8 L238,40 L242,4 L246,44 L250,24 L260,24 L265,18 L270,24
+          L300,24 L305,20 L310,24 L320,24 L325,8 L328,40 L332,4 L336,44 L340,24 L350,24 L355,18 L360,24
+          L390,24 L395,20 L400,24 L410,24 L415,8 L418,40 L422,4 L426,44 L430,24 L440,24 L445,18 L450,24
+          L480,24 L485,20 L490,24 L500,24 L505,8 L508,40 L512,4 L516,44 L520,24 L530,24 L535,18 L540,24
+          L570,24 L575,20 L580,24 L590,24 L595,8 L598,40 L602,4 L606,44 L610,24 L620,24 L625,18 L630,24
+          L660,24 L665,20 L670,24 L680,24 L685,8 L688,40 L692,4 L696,44 L700,24 L710,24 L715,18 L720,24
+          L750,24 L755,20 L760,24 L770,24 L775,8 L778,40 L782,4 L786,44 L790,24 L800,24"/>
+        <path class="ecg-path" d="
+          M0,24 L30,24 L35,20 L40,24 L50,24 L55,8 L58,40 L62,4 L66,44 L70,24 L80,24 L85,18 L90,24
+          L120,24 L125,20 L130,24 L140,24 L145,8 L148,40 L152,4 L156,44 L160,24 L170,24 L175,18 L180,24
+          L210,24 L215,20 L220,24 L230,24 L235,8 L238,40 L242,4 L246,44 L250,24 L260,24 L265,18 L270,24
+          L300,24 L305,20 L310,24 L320,24 L325,8 L328,40 L332,4 L336,44 L340,24 L350,24 L355,18 L360,24
+          L390,24 L395,20 L400,24 L410,24 L415,8 L418,40 L422,4 L426,44 L430,24 L440,24 L445,18 L450,24
+          L480,24 L485,20 L490,24 L500,24 L505,8 L508,40 L512,4 L516,44 L520,24 L530,24 L535,18 L540,24
+          L570,24 L575,20 L580,24 L590,24 L595,8 L598,40 L602,4 L606,44 L610,24 L620,24 L625,18 L630,24
+          L660,24 L665,20 L670,24 L680,24 L685,8 L688,40 L692,4 L696,44 L700,24 L710,24 L715,18 L720,24
+          L750,24 L755,20 L760,24 L770,24 L775,8 L778,40 L782,4 L786,44 L790,24 L800,24"/>
+      </svg>
+    </div>
+  </div>
+
+  <!-- Risk banner -->
+  <div class="risk-banner">
+    <div>
+      <div class="risk-label">
+        {% if pred.has_disease %}⚠ ELEVATED RISK DETECTED{% else %}✓ LOW RISK PROFILE{% endif %}
+      </div>
+      <div style="font-size:11px;color:var(--muted);margin-top:4px;">
+        {% if pred.has_disease %}Cardiology consultation recommended{% else %}Continue healthy lifestyle monitoring{% endif %}
+      </div>
+    </div>
+    <div style="text-align:right">
+      <div class="risk-pct">{{ '%.1f' % (pred.probability * 100) }}%</div>
+      <div class="risk-sub">Probability of Heart Disease</div>
+    </div>
+  </div>
+
+  <!-- Vitals -->
+  <div class="section-title">Key Vitals</div>
+  <div class="vitals-grid">
+    {% set hr_level = 'high' if pred.thalach < 120 else ('moderate' if pred.thalach < 150 else 'normal') %}
+    <div class="vital-box {{ hr_level }}">
+      <div class="vital-label">Max Heart Rate</div>
+      <div class="vital-value">{{ pred.thalach }}<span class="vital-unit">bpm</span></div>
+      <div class="vital-status {{ hr_level }}">{{ 'CONCERN' if hr_level=='high' else ('MODERATE' if hr_level=='moderate' else 'NORMAL') }}</div>
+    </div>
+    {% set bp_level = 'high' if pred.trestbps >= 140 else ('moderate' if pred.trestbps >= 130 else 'normal') %}
+    <div class="vital-box {{ bp_level }}">
+      <div class="vital-label">Resting BP</div>
+      <div class="vital-value">{{ pred.trestbps }}<span class="vital-unit">mmHg</span></div>
+      <div class="vital-status {{ bp_level }}">{{ 'HIGH' if bp_level=='high' else ('ELEVATED' if bp_level=='moderate' else 'NORMAL') }}</div>
+    </div>
+    {% set chol_level = 'high' if pred.chol >= 240 else ('moderate' if pred.chol >= 200 else 'normal') %}
+    <div class="vital-box {{ chol_level }}">
+      <div class="vital-label">Cholesterol</div>
+      <div class="vital-value">{{ pred.chol }}<span class="vital-unit">mg/dl</span></div>
+      <div class="vital-status {{ chol_level }}">{{ 'HIGH' if chol_level=='high' else ('BORDERLINE' if chol_level=='moderate' else 'NORMAL') }}</div>
+    </div>
+    {% set op_level = 'high' if pred.oldpeak >= 2.0 else ('moderate' if pred.oldpeak >= 1.0 else 'normal') %}
+    <div class="vital-box {{ op_level }}">
+      <div class="vital-label">ST Depression</div>
+      <div class="vital-value">{{ '%.1f' % pred.oldpeak }}</div>
+      <div class="vital-status {{ op_level }}">{{ 'HIGH' if op_level=='high' else ('MODERATE' if op_level=='moderate' else 'LOW') }}</div>
+    </div>
+    {% set ca_level = 'high' if pred.ca >= 2 else ('moderate' if pred.ca == 1 else 'normal') %}
+    <div class="vital-box {{ ca_level }}">
+      <div class="vital-label">Major Vessels</div>
+      <div class="vital-value">{{ pred.ca }}</div>
+      <div class="vital-status {{ ca_level }}">{{ 'HIGH' if ca_level=='high' else ('MODERATE' if ca_level=='moderate' else 'NORMAL') }}</div>
+    </div>
+    {% set age_level = 'moderate' if pred.age >= 60 else ('moderate' if pred.age >= 45 else 'normal') %}
+    <div class="vital-box {{ age_level }}">
+      <div class="vital-label">Age</div>
+      <div class="vital-value">{{ pred.age }}<span class="vital-unit">yrs</span></div>
+      <div class="vital-status {{ age_level }}">{{ 'ELEVATED RISK' if pred.age >= 60 else ('WATCH' if pred.age >= 45 else 'NORMAL') }}</div>
+    </div>
+    <div class="vital-box {{ 'high' if pred.exang==1 else 'normal' }}">
+      <div class="vital-label">Exercise Angina</div>
+      <div class="vital-value">{{ 'Yes' if pred.exang==1 else 'No' }}</div>
+      <div class="vital-status {{ 'high' if pred.exang==1 else 'normal' }}">{{ 'RISK FACTOR' if pred.exang==1 else 'NORMAL' }}</div>
+    </div>
+    {% set sex_label = 'Male' if pred.sex==1 else 'Female' %}
+    <div class="vital-box normal">
+      <div class="vital-label">Sex</div>
+      <div class="vital-value" style="font-size:14px">{{ sex_label }}</div>
+      <div class="vital-status normal">RECORDED</div>
+    </div>
+  </div>
+
+  <!-- Parameters table -->
+  <div class="section-title">Full Parameters</div>
+  {% set cp_map = {0:'Typical Angina',1:'Atypical Angina',2:'Non-anginal Pain',3:'Asymptomatic'} %}
+  {% set ecg_map = {0:'Normal',1:'ST-T Abnormality',2:'LV Hypertrophy'} %}
+  {% set slope_map = {0:'Upsloping',1:'Flat',2:'Downsloping'} %}
+  {% set thal_map = {0:'Normal',1:'Fixed Defect',2:'Reversible Defect',3:'Not Described'} %}
+  <table class="params-table">
+    <thead><tr><th>Parameter</th><th>Value</th><th>Parameter</th><th>Value</th></tr></thead>
+    <tbody>
+      <tr><td>Chest Pain Type</td><td>{{ cp_map[pred.cp] }}</td><td>Fasting Blood Sugar &gt;120</td><td>{{ 'Yes' if pred.fbs==1 else 'No' }}</td></tr>
+      <tr><td>Resting ECG</td><td>{{ ecg_map[pred.restecg] }}</td><td>ST Slope</td><td>{{ slope_map[pred.slope] }}</td></tr>
+      <tr><td>Thalassemia</td><td>{{ thal_map[pred.thal] }}</td><td>Scan Date</td><td>{{ pred.created_at.strftime('%d %b %Y') }}</td></tr>
+    </tbody>
+  </table>
+
+  <!-- Plain English explanation -->
+  <div class="section-title">Risk Factor Analysis</div>
+  <div class="explanation" id="explanationBox">
+    <div class="explanation-title">Loading explanation…</div>
+  </div>
+
+  <!-- Footer -->
+  <div class="report-footer">
+    <div class="disclaimer">
+      DISCLAIMER: This report is generated by an AI-based screening tool for educational and demonstration
+      purposes only. It does NOT constitute medical advice. Always consult a qualified healthcare provider
+      before making any clinical decisions.
+    </div>
+    <div class="footer-right">
+      CardioScan v1.0<br>
+      Scan ID: #{{ pred.id }}<br>
+      {{ pred.created_at.strftime('%d %b %Y') }}
+    </div>
+  </div>
+
+</div>
+</div>
+
+<script>
+// Load explanation from API
+fetch('/explain/{{ pred.id }}')
+  .then(r => r.json())
+  .then(data => {
+    const box = document.getElementById('explanationBox');
+    const factors = data.factors.map(f => `
+      <div class="factor-item">
+        <span class="factor-dot ${f.level}"></span>
+        <span>${f.icon} ${f.text}</span>
+      </div>`).join('');
+    box.innerHTML = `
+      <div class="explanation-title">Why this risk score?</div>
+      <div style="font-size:11px;color:#1a2230;margin-bottom:8px;">${data.summary}</div>
+      ${factors}`;
+  })
+  .catch(() => {
+    document.getElementById('explanationBox').innerHTML =
+      '<div class="explanation-title">Could not load explanation.</div>';
+  });
+</script>
+</body>
+</html>

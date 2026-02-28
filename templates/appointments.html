@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CardioScan — My Appointments</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@300;400;500&family=Syne:wght@400;700;800&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#080c10;--surface:#0e1419;--surface2:#151c24;
+  --border:rgba(255,255,255,0.07);
+  --accent:#e84560;--accent2:#ff8c69;--safe:#2dcc8f;--warn:#f59e0b;--blue:#6366f1;
+  --text:#e8edf2;--muted:#5a6a7a;--muted2:#8a9aaa;
+  --mono:'DM Mono',monospace;--display:'Syne',sans-serif;--body:'DM Sans',sans-serif;
+}
+*{margin:0;padding:0;box-sizing:border-box;}
+body{background:var(--bg);color:var(--text);font-family:var(--body);min-height:100vh;}
+body::before{content:'';position:fixed;inset:0;pointer-events:none;
+  background-image:linear-gradient(rgba(232,69,96,.025) 1px,transparent 1px),
+  linear-gradient(90deg,rgba(232,69,96,.025) 1px,transparent 1px);background-size:48px 48px;}
+.ecg{position:fixed;top:0;left:0;right:0;height:3px;z-index:100;
+  background:linear-gradient(90deg,transparent,var(--accent),transparent);
+  background-size:200% 100%;animation:sweep 3s linear infinite;}
+@keyframes sweep{0%{background-position:-200% 0}100%{background-position:200% 0}}
+.layout{display:grid;grid-template-columns:220px 1fr;min-height:100vh;position:relative;z-index:1;}
+.sidebar{background:var(--surface);border-right:1px solid var(--border);padding:28px 16px;display:flex;flex-direction:column;gap:6px;position:sticky;top:0;height:100vh;}
+.sidebar-logo{display:flex;align-items:center;gap:10px;padding:8px 12px;margin-bottom:20px;}
+.sidebar-logo-icon{width:36px;height:36px;background:linear-gradient(135deg,var(--accent),var(--accent2));border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:16px;box-shadow:0 0 16px rgba(232,69,96,.4);flex-shrink:0;}
+.sidebar-logo h1{font-family:var(--display);font-size:16px;font-weight:800;}
+.sidebar-logo p{font-family:var(--mono);font-size:9px;color:var(--muted);letter-spacing:.08em;text-transform:uppercase;}
+.nav-section{font-family:var(--mono);font-size:9px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);padding:6px 12px;margin-top:10px;}
+.nav-item{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:10px;color:var(--muted2);font-size:13px;font-weight:500;text-decoration:none;transition:all .15s;}
+.nav-item:hover{background:rgba(255,255,255,.04);color:var(--text);}
+.nav-item.active{background:rgba(232,69,96,.1);color:var(--accent);border:1px solid rgba(232,69,96,.2);}
+.sidebar-bottom{margin-top:auto;padding-top:16px;border-top:1px solid var(--border);}
+.user-info{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:10px;background:var(--surface2);}
+.user-avatar{width:28px;height:28px;border-radius:50%;background:linear-gradient(135deg,var(--accent),var(--accent2));display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;color:white;flex-shrink:0;}
+.user-name{font-size:12px;font-weight:500;}.user-role{font-family:var(--mono);font-size:9px;color:var(--safe);letter-spacing:.06em;text-transform:uppercase;}
+.logout-link{display:flex;align-items:center;gap:8px;padding:9px 12px;margin-top:6px;border-radius:10px;color:var(--muted);font-size:12px;text-decoration:none;transition:all .15s;}
+.logout-link:hover{background:rgba(232,69,96,.08);color:var(--accent);}
+.main{padding:32px;}
+.page-header{margin-bottom:28px;}
+.page-header h2{font-family:var(--display);font-size:26px;font-weight:800;letter-spacing:-.5px;}
+.page-header p{color:var(--muted);font-size:13px;margin-top:4px;}
+
+/* Flash messages */
+.flash{padding:12px 16px;border-radius:10px;font-size:13px;margin-bottom:20px;display:flex;align-items:center;gap:10px;}
+.flash.success{background:rgba(45,204,143,.08);border:1px solid rgba(45,204,143,.25);color:var(--safe);}
+.flash.error{background:rgba(232,69,96,.08);border:1px solid rgba(232,69,96,.25);color:var(--accent);}
+
+.two-col{display:grid;grid-template-columns:1fr 380px;gap:20px;align-items:start;}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:24px;position:relative;overflow:hidden;margin-bottom:20px;}
+.card::before{content:'';position:absolute;top:0;left:0;right:0;height:1px;background:linear-gradient(90deg,transparent,rgba(255,255,255,.08),transparent);}
+.card-title{font-family:var(--display);font-size:15px;font-weight:700;margin-bottom:18px;}
+
+/* Request form */
+.field{display:flex;flex-direction:column;gap:7px;margin-bottom:16px;}
+.field label{font-size:11px;font-weight:500;color:var(--muted);letter-spacing:.05em;text-transform:uppercase;}
+.field select,.field input,.field textarea{
+  background:var(--surface2);border:1px solid var(--border);border-radius:10px;
+  color:var(--text);font-family:var(--body);font-size:14px;padding:11px 14px;
+  outline:none;transition:border-color .2s;width:100%;
+}
+.field select{appearance:none;}
+.field textarea{resize:vertical;min-height:80px;}
+.field select:focus,.field input:focus,.field textarea:focus{border-color:rgba(232,69,96,.5);}
+.field select option,.field input::placeholder,.field textarea::placeholder{color:var(--muted);}
+.submit-btn{width:100%;padding:14px;background:linear-gradient(135deg,var(--accent),#c93050);
+  border:none;border-radius:12px;color:white;font-family:var(--display);font-size:14px;
+  font-weight:700;cursor:pointer;transition:transform .15s,box-shadow .2s;
+  box-shadow:0 4px 20px rgba(232,69,96,.3);}
+.submit-btn:hover{transform:translateY(-1px);box-shadow:0 8px 28px rgba(232,69,96,.4);}
+
+/* Appointments list */
+.appt-item{
+  border:1px solid var(--border);border-radius:12px;padding:16px;margin-bottom:12px;
+  transition:border-color .15s;position:relative;
+}
+.appt-item:last-child{margin-bottom:0;}
+.appt-item.pending{border-left:3px solid var(--warn);}
+.appt-item.approved{border-left:3px solid var(--safe);}
+.appt-item.rejected{border-left:3px solid var(--accent);opacity:.7;}
+.appt-header{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:8px;}
+.appt-doctor{font-weight:600;font-size:13px;}
+.status-badge{padding:3px 10px;border-radius:100px;font-family:var(--mono);font-size:9px;font-weight:700;letter-spacing:.06em;}
+.status-badge.pending{background:rgba(245,158,11,.15);color:var(--warn);border:1px solid rgba(245,158,11,.3);}
+.status-badge.approved{background:rgba(45,204,143,.1);color:var(--safe);border:1px solid rgba(45,204,143,.25);}
+.status-badge.rejected{background:rgba(232,69,96,.1);color:var(--accent);border:1px solid rgba(232,69,96,.25);}
+.appt-dt{font-family:var(--mono);font-size:11px;color:var(--blue);margin-bottom:4px;}
+.appt-reason{font-size:12px;color:var(--muted);line-height:1.4;}
+.appt-note{font-size:11px;color:var(--safe);font-style:italic;margin-top:6px;padding:6px 10px;background:rgba(45,204,143,.06);border-radius:6px;}
+.appt-requested{font-family:var(--mono);font-size:9px;color:var(--muted);margin-top:8px;}
+.empty{text-align:center;padding:40px;color:var(--muted);font-size:13px;}
+.empty-icon{font-size:36px;display:block;margin-bottom:10px;}
+</style>
+</head>
+<body>
+<div class="ecg"></div>
+<div class="layout">
+  <aside class="sidebar">
+    <div class="sidebar-logo">
+      <div class="sidebar-logo-icon">🫀</div>
+      <div><h1>CardioScan</h1><p>Patient Portal</p></div>
+    </div>
+    <div class="nav-section">Navigation</div>
+    <a class="nav-item" href="/">🔬 Run Assessment</a>
+    <a class="nav-item" href="/simulator">🧪 What-If Simulator</a>
+    <a class="nav-item active" href="/appointments">📅 Appointments</a>
+    <div class="sidebar-bottom">
+      <div class="user-info">
+        <div class="user-avatar">{{ username[0].upper() }}</div>
+        <div><div class="user-name">{{ username }}</div><div class="user-role">patient</div></div>
+      </div>
+      <a class="logout-link" href="{{ url_for('auth.logout') }}">🚪 Sign Out</a>
+    </div>
+  </aside>
+
+  <main class="main">
+    <div class="page-header">
+      <h2>📅 My Appointments</h2>
+      <p>Request a consultation and track your appointment status.</p>
+    </div>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% for cat, msg in messages %}
+        <div class="flash {{ cat }}">{{ '✅' if cat == 'success' else '⚠️' }} {{ msg }}</div>
+      {% endfor %}
+    {% endwith %}
+
+    <div class="two-col">
+      <!-- History -->
+      <div>
+        <div class="card">
+          <div class="card-title">Your Appointment Requests</div>
+          {% if appointments %}
+            {% for a in appointments %}
+            <div class="appt-item {{ a.status }}">
+              <div class="appt-header">
+                <div class="appt-doctor">👨‍⚕️ Dr. {{ a.doctor.username }}</div>
+                <span class="status-badge {{ a.status }}">{{ a.status.upper() }}</span>
+              </div>
+              <div class="appt-dt">🗓 Preferred: {{ a.preferred_dt }}</div>
+              {% if a.reason %}<div class="appt-reason">{{ a.reason }}</div>{% endif %}
+              {% if a.doctor_note %}<div class="appt-note">Doctor's note: {{ a.doctor_note }}</div>{% endif %}
+              <div class="appt-requested">Requested {{ a.requested_at.strftime('%d %b %Y, %I:%M %p') }}</div>
+            </div>
+            {% endfor %}
+          {% else %}
+            <div class="empty">
+              <span class="empty-icon">📭</span>
+              No appointments yet. Use the form to request one.
+            </div>
+          {% endif %}
+        </div>
+      </div>
+
+      <!-- Request form -->
+      <div>
+        <div class="card">
+          <div class="card-title">Request an Appointment</div>
+          <form method="POST" action="{{ url_for('main.appointment_request') }}">
+            <div class="field">
+              <label for="doctor_id">Select Doctor</label>
+              <select id="doctor_id" name="doctor_id" required>
+                <option value="">— Choose a doctor —</option>
+                {% for d in doctors %}
+                <option value="{{ d.id }}">Dr. {{ d.username }}</option>
+                {% endfor %}
+              </select>
+            </div>
+            <div class="field">
+              <label for="preferred_dt">Preferred Date & Time</label>
+              <input type="text" id="preferred_dt" name="preferred_dt"
+                     placeholder="e.g. 28 Feb 2026, 10:00 AM" required>
+            </div>
+            <div class="field">
+              <label for="reason">Reason / Symptoms (optional)</label>
+              <textarea id="reason" name="reason"
+                        placeholder="Briefly describe your symptoms or reason for visit…"></textarea>
+            </div>
+            <button class="submit-btn" type="submit">Send Request →</button>
+          </form>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+</body>
+</html>

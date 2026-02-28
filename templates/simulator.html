@@ -1,0 +1,409 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CardioScan — What-If Simulator</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@300;400;500&family=Syne:wght@400;700;800&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#080c10;--surface:#0e1419;--surface2:#151c24;--surface3:#1a2230;
+  --border:rgba(255,255,255,0.07);
+  --accent:#e84560;--accent2:#ff8c69;--safe:#2dcc8f;--warn:#f59e0b;--blue:#6366f1;
+  --text:#e8edf2;--muted:#5a6a7a;--muted2:#8a9aaa;
+  --mono:'DM Mono',monospace;--display:'Syne',sans-serif;--body:'DM Sans',sans-serif;
+}
+*{margin:0;padding:0;box-sizing:border-box;}
+body{background:var(--bg);color:var(--text);font-family:var(--body);min-height:100vh;}
+body::before{content:'';position:fixed;inset:0;pointer-events:none;
+  background-image:linear-gradient(rgba(232,69,96,.025) 1px,transparent 1px),
+  linear-gradient(90deg,rgba(232,69,96,.025) 1px,transparent 1px);background-size:48px 48px;}
+.ecg{position:fixed;top:0;left:0;right:0;height:3px;z-index:100;
+  background:linear-gradient(90deg,transparent,var(--accent),transparent);
+  background-size:200% 100%;animation:sweep 3s linear infinite;}
+@keyframes sweep{0%{background-position:-200% 0}100%{background-position:200% 0}}
+
+/* Layout */
+.layout{display:grid;grid-template-columns:220px 1fr;min-height:100vh;position:relative;z-index:1;}
+.sidebar{background:var(--surface);border-right:1px solid var(--border);padding:28px 16px;display:flex;flex-direction:column;gap:6px;position:sticky;top:0;height:100vh;overflow-y:auto;}
+.sidebar-logo{display:flex;align-items:center;gap:10px;padding:8px 12px;margin-bottom:20px;}
+.sidebar-logo-icon{width:36px;height:36px;background:linear-gradient(135deg,var(--accent),var(--accent2));border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:16px;box-shadow:0 0 16px rgba(232,69,96,.4);flex-shrink:0;}
+.sidebar-logo h1{font-family:var(--display);font-size:16px;font-weight:800;letter-spacing:-.3px;}
+.sidebar-logo p{font-family:var(--mono);font-size:9px;color:var(--muted);letter-spacing:.08em;text-transform:uppercase;}
+.nav-section{font-family:var(--mono);font-size:9px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);padding:6px 12px;margin-top:10px;}
+.nav-item{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:10px;color:var(--muted2);font-size:13px;font-weight:500;text-decoration:none;transition:all .15s;}
+.nav-item:hover{background:rgba(255,255,255,.04);color:var(--text);}
+.nav-item.active{background:rgba(232,69,96,.1);color:var(--accent);border:1px solid rgba(232,69,96,.2);}
+.nav-icon{font-size:16px;flex-shrink:0;}
+.sidebar-bottom{margin-top:auto;padding-top:16px;border-top:1px solid var(--border);}
+.user-info{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:10px;background:var(--surface2);}
+.user-avatar{width:28px;height:28px;border-radius:50%;background:linear-gradient(135deg,var(--accent),var(--accent2));display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;color:white;flex-shrink:0;}
+.user-name{font-size:12px;font-weight:500;}
+.user-role{font-family:var(--mono);font-size:9px;color:var(--warn);letter-spacing:.06em;text-transform:uppercase;}
+.logout-link{display:flex;align-items:center;gap:8px;padding:9px 12px;margin-top:6px;border-radius:10px;color:var(--muted);font-size:12px;text-decoration:none;transition:all .15s;}
+.logout-link:hover{background:rgba(232,69,96,.08);color:var(--accent);}
+.main{padding:32px;overflow-x:hidden;}
+
+/* Page header */
+.page-header{margin-bottom:28px;animation:fadeDown .5s ease both;}
+.page-header h2{font-family:var(--display);font-size:26px;font-weight:800;letter-spacing:-.5px;}
+.page-header p{color:var(--muted);font-size:13px;margin-top:4px;}
+
+/* Sim grid */
+.sim-grid{display:grid;grid-template-columns:1fr 320px;gap:20px;align-items:start;}
+
+/* Card */
+.card{background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:24px;position:relative;overflow:hidden;}
+.card::before{content:'';position:absolute;top:0;left:0;right:0;height:1px;background:linear-gradient(90deg,transparent,rgba(255,255,255,.08),transparent);}
+.card-label{font-family:var(--mono);font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin-bottom:18px;display:flex;align-items:center;gap:8px;}
+.card-label::before{content:'';width:16px;height:1px;background:var(--accent);}
+
+/* Slider rows */
+.slider-grid{display:grid;grid-template-columns:1fr 1fr;gap:18px;}
+.slider-field{display:flex;flex-direction:column;gap:8px;}
+.slider-field.full{grid-column:span 2;}
+.slider-label{display:flex;justify-content:space-between;align-items:center;}
+.slider-name{font-size:11px;font-weight:500;color:var(--muted);letter-spacing:.04em;text-transform:uppercase;}
+.slider-val{font-family:var(--mono);font-size:12px;color:var(--text);background:var(--surface2);padding:2px 8px;border-radius:6px;border:1px solid var(--border);}
+
+/* Custom range slider */
+input[type=range]{
+  -webkit-appearance:none;appearance:none;
+  width:100%;height:4px;border-radius:100px;outline:none;cursor:pointer;
+  background:var(--surface2);
+}
+input[type=range]::-webkit-slider-thumb{
+  -webkit-appearance:none;appearance:none;
+  width:16px;height:16px;border-radius:50%;
+  background:var(--accent);border:2px solid var(--bg);
+  box-shadow:0 0 8px rgba(232,69,96,.5);
+  transition:transform .15s,box-shadow .15s;
+  cursor:pointer;
+}
+input[type=range]::-webkit-slider-thumb:hover{transform:scale(1.2);box-shadow:0 0 14px rgba(232,69,96,.7);}
+input[type=range]:focus{outline:none;}
+
+/* Select fields in sim */
+.sim-select{background:var(--surface2);border:1px solid var(--border);border-radius:10px;color:var(--text);font-family:var(--body);font-size:13px;padding:9px 12px;outline:none;appearance:none;cursor:pointer;transition:border-color .2s;width:100%;}
+.sim-select:focus{border-color:rgba(232,69,96,.5);}
+.sim-select option{background:#1a2230;}
+
+/* Right panel */
+.right-panel{display:flex;flex-direction:column;gap:16px;position:sticky;top:24px;}
+
+/* Big risk meter */
+.risk-meter{
+  background:var(--surface);border:1px solid var(--border);border-radius:16px;
+  padding:28px;text-align:center;
+}
+.meter-label{font-family:var(--mono);font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin-bottom:16px;}
+.meter-gauge{position:relative;width:180px;height:100px;margin:0 auto 12px;}
+.meter-gauge svg{width:180px;height:100px;overflow:visible;}
+.g-track{fill:none;stroke:var(--surface2);stroke-width:14;stroke-linecap:round;}
+.g-fill{fill:none;stroke-width:14;stroke-linecap:round;stroke-dasharray:283;stroke-dashoffset:283;transition:stroke-dashoffset .6s cubic-bezier(.34,1.56,.64,1),stroke .4s ease;}
+.g-center{position:absolute;bottom:0;left:50%;transform:translateX(-50%);text-align:center;}
+.g-pct{font-family:var(--display);font-size:32px;font-weight:800;line-height:1;transition:color .4s;}
+.g-sub{font-family:var(--mono);font-size:9px;color:var(--muted);letter-spacing:.08em;margin-top:2px;}
+
+/* Result pill */
+.result-pill{
+  display:flex;align-items:center;justify-content:center;gap:10px;
+  padding:14px;border-radius:12px;font-family:var(--display);font-size:14px;font-weight:700;
+  transition:all .3s;border:1px solid transparent;
+}
+.result-pill.risk{background:rgba(232,69,96,.1);border-color:rgba(232,69,96,.3);color:var(--accent);}
+.result-pill.safe{background:rgba(45,204,143,.08);border-color:rgba(45,204,143,.25);color:var(--safe);}
+.result-pill.neutral{background:var(--surface2);color:var(--muted);}
+
+/* Influence bars */
+.influence-card{background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:22px;}
+.influence-row{margin-bottom:12px;}
+.influence-row:last-child{margin-bottom:0;}
+.inf-top{display:flex;justify-content:space-between;margin-bottom:5px;}
+.inf-name{font-size:11px;color:var(--muted);}
+.inf-val{font-family:var(--mono);font-size:11px;}
+.inf-bar-bg{height:5px;background:var(--surface2);border-radius:100px;overflow:hidden;}
+.inf-bar-fill{height:100%;border-radius:100px;transition:width .5s ease;}
+
+/* Hint */
+.sim-hint{font-family:var(--mono);font-size:10px;color:var(--muted);letter-spacing:.04em;
+  padding:10px 14px;background:rgba(99,102,241,.06);border:1px solid rgba(99,102,241,.15);
+  border-radius:8px;margin-bottom:18px;}
+
+@keyframes fadeDown{from{opacity:0;transform:translateY(-12px)}to{opacity:1;transform:translateY(0)}}
+@media(max-width:900px){.sim-grid{grid-template-columns:1fr}.right-panel{position:static}.slider-grid{grid-template-columns:1fr}}
+@media(max-width:700px){.layout{grid-template-columns:1fr}.sidebar{display:none}.main{padding:20px}}
+</style>
+</head>
+<body>
+<div class="ecg"></div>
+<div class="layout">
+
+  <aside class="sidebar">
+    <div class="sidebar-logo">
+      <div class="sidebar-logo-icon">🫀</div>
+      <div><h1>CardioScan</h1><p>{% if role == 'doctor' %}Doctor Portal{% else %}Patient Portal{% endif %}</p></div>
+    </div>
+    <div class="nav-section">Navigation</div>
+    <a class="nav-item" href="/">🔬 Run Assessment</a>
+    {% if role == 'doctor' %}
+    <a class="nav-item" href="/dashboard">📊 Dashboard</a>
+    <a class="nav-item" href="/models">⚖️ Model Comparison</a>
+    {% endif %}
+    <a class="nav-item active" href="/simulator">🧪 What-If Simulator</a>
+    <div class="sidebar-bottom">
+      <div class="user-info">
+        <div class="user-avatar">{{ username[0].upper() }}</div>
+        <div><div class="user-name">{{ username }}</div><div class="user-role">{{ role }}</div></div>
+      </div>
+      <a class="logout-link" href="{{ url_for('auth.logout') }}">🚪 Sign Out</a>
+    </div>
+  </aside>
+
+  <main class="main">
+    <div class="page-header">
+      <h2>🧪 What-If Simulator</h2>
+      <p>Adjust parameters with sliders — risk updates live without saving any data.</p>
+    </div>
+
+    <div class="sim-grid">
+      <!-- Sliders -->
+      <div>
+        <div class="card">
+          <div class="card-label">Patient Parameters</div>
+          <div class="sim-hint">⚡ Risk score updates instantly as you move any slider — no need to click anything.</div>
+
+          <div class="slider-grid">
+
+            <div class="slider-field">
+              <div class="slider-label"><span class="slider-name">Age</span><span class="slider-val" id="v_age">52</span></div>
+              <input type="range" id="s_age" min="18" max="100" value="52" oninput="sv('age',this.value,'yrs')">
+            </div>
+
+            <div class="slider-field">
+              <div class="slider-label"><span class="slider-name">Max Heart Rate</span><span class="slider-val" id="v_thalach">150</span></div>
+              <input type="range" id="s_thalach" min="72" max="202" value="150" oninput="sv('thalach',this.value,'bpm')">
+            </div>
+
+            <div class="slider-field">
+              <div class="slider-label"><span class="slider-name">Cholesterol</span><span class="slider-val" id="v_chol">200</span></div>
+              <input type="range" id="s_chol" min="120" max="570" value="200" oninput="sv('chol',this.value,'mg/dl')">
+            </div>
+
+            <div class="slider-field">
+              <div class="slider-label"><span class="slider-name">Resting BP</span><span class="slider-val" id="v_trestbps">120</span></div>
+              <input type="range" id="s_trestbps" min="90" max="200" value="120" oninput="sv('trestbps',this.value,'mmHg')">
+            </div>
+
+            <div class="slider-field full">
+              <div class="slider-label"><span class="slider-name">ST Depression (Oldpeak)</span><span class="slider-val" id="v_oldpeak">0.0</span></div>
+              <input type="range" id="s_oldpeak" min="0" max="65" value="0" oninput="sv('oldpeak',(this.value/10).toFixed(1),'')">
+            </div>
+
+            <!-- Select fields -->
+            <div class="slider-field">
+              <div class="slider-label"><span class="slider-name">Sex</span></div>
+              <select class="sim-select" id="s_sex" onchange="runSim()">
+                <option value="1">Male</option>
+                <option value="0">Female</option>
+              </select>
+            </div>
+
+            <div class="slider-field">
+              <div class="slider-label"><span class="slider-name">Chest Pain</span></div>
+              <select class="sim-select" id="s_cp" onchange="runSim()">
+                <option value="0">Typical Angina</option>
+                <option value="1">Atypical Angina</option>
+                <option value="2">Non-anginal Pain</option>
+                <option value="3">Asymptomatic</option>
+              </select>
+            </div>
+
+            <div class="slider-field">
+              <div class="slider-label"><span class="slider-name">Exercise Angina</span></div>
+              <select class="sim-select" id="s_exang" onchange="runSim()">
+                <option value="0">No</option>
+                <option value="1">Yes</option>
+              </select>
+            </div>
+
+            <div class="slider-field">
+              <div class="slider-label"><span class="slider-name">ST Slope</span></div>
+              <select class="sim-select" id="s_slope" onchange="runSim()">
+                <option value="0">Upsloping</option>
+                <option value="1">Flat</option>
+                <option value="2">Downsloping</option>
+              </select>
+            </div>
+
+            <div class="slider-field">
+              <div class="slider-label"><span class="slider-name">Major Vessels</span></div>
+              <select class="sim-select" id="s_ca" onchange="runSim()">
+                <option value="0">0</option><option value="1">1</option>
+                <option value="2">2</option><option value="3">3</option><option value="4">4</option>
+              </select>
+            </div>
+
+            <div class="slider-field">
+              <div class="slider-label"><span class="slider-name">Thalassemia</span></div>
+              <select class="sim-select" id="s_thal" onchange="runSim()">
+                <option value="0">Normal</option><option value="1">Fixed Defect</option>
+                <option value="2">Reversible Defect</option><option value="3">Not Described</option>
+              </select>
+            </div>
+
+            <div class="slider-field">
+              <div class="slider-label"><span class="slider-name">Fasting Sugar &gt;120</span></div>
+              <select class="sim-select" id="s_fbs" onchange="runSim()">
+                <option value="0">False</option><option value="1">True</option>
+              </select>
+            </div>
+
+            <div class="slider-field">
+              <div class="slider-label"><span class="slider-name">Resting ECG</span></div>
+              <select class="sim-select" id="s_restecg" onchange="runSim()">
+                <option value="0">Normal</option>
+                <option value="1">ST-T Abnormality</option>
+                <option value="2">LV Hypertrophy</option>
+              </select>
+            </div>
+
+          </div>
+        </div>
+      </div>
+
+      <!-- Right panel -->
+      <div class="right-panel">
+
+        <!-- Gauge -->
+        <div class="risk-meter">
+          <div class="meter-label">Live Risk Score</div>
+          <div class="meter-gauge">
+            <svg viewBox="0 0 180 100">
+              <path class="g-track" d="M 18 90 A 72 72 0 0 1 162 90"/>
+              <path class="g-fill" id="gFill" d="M 18 90 A 72 72 0 0 1 162 90" pathLength="283"/>
+            </svg>
+            <div class="g-center">
+              <div class="g-pct" id="gPct">—</div>
+              <div class="g-sub">RISK</div>
+            </div>
+          </div>
+          <div class="result-pill neutral" id="resultPill">
+            <span id="resultIcon">⬤</span>
+            <span id="resultText">Adjust sliders to start</span>
+          </div>
+        </div>
+
+        <!-- Influence bars -->
+        <div class="influence-card">
+          <div class="card-label">Key Influences</div>
+          <div id="influenceBars">
+            <!-- populated by JS -->
+          </div>
+        </div>
+
+        <!-- Note -->
+        <div style="font-family:var(--mono);font-size:9px;color:var(--muted);letter-spacing:.04em;line-height:1.6;padding:0 4px;">
+          ⚠ Simulator predictions are NOT saved to the database. Use the main Assessment page to save a record.
+        </div>
+
+      </div>
+    </div>
+  </main>
+</div>
+
+<script>
+// Current parameter state
+const state = {
+  age:8, sex:1, cp:3, trestbps:120, chol:200, fbs:0,
+  restecg:0, thalach:150, exang:0, oldpeak:0.0, slope:0, ca:0, thal:0
+};
+
+let debounceTimer = null;
+
+// Update slider display value + state
+function sv(key, val, unit) {
+  state[key] = Number(val);
+  const el = document.getElementById('v_' + key);
+  if (el) el.textContent = val + (unit ? ' ' + unit : '');
+  scheduleSim();
+}
+
+function scheduleSim() {
+  clearTimeout(debounceTimer);
+  debounceTimer = setTimeout(runSim, 120);   // 120ms debounce
+}
+
+async function runSim() {
+  // Gather select values
+  ['sex','cp','exang','slope','ca','thal','fbs','restecg'].forEach(k => {
+    state[k] = Number(document.getElementById('s_'+k).value);
+  });
+  // oldpeak from slider raw value /10
+  const opRaw = document.getElementById('s_oldpeak').value;
+  state.oldpeak = parseFloat((opRaw/10).toFixed(1));
+  document.getElementById('v_oldpeak').textContent = state.oldpeak.toFixed(1);
+
+  try {
+    const res  = await fetch('/simulator/predict', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify(state)
+    });
+    const data = await res.json();
+    if (data.error) return;
+    updateGauge(data.probability);
+    updateInfluence(state);
+  } catch(e) { console.error(e); }
+}
+
+function updateGauge(prob) {
+  const pct    = Math.round(prob * 100);
+  const fill   = document.getElementById('gFill');
+  const label  = document.getElementById('gPct');
+  const pill   = document.getElementById('resultPill');
+  const icon   = document.getElementById('resultIcon');
+  const text   = document.getElementById('resultText');
+
+  const offset = 283 - 283 * prob;
+  const color  = prob < 0.3 ? '#2dcc8f' : prob < 0.6 ? '#f59e0b' : '#e84560';
+  fill.style.strokeDashoffset = offset;
+  fill.style.stroke = color;
+  fill.style.filter = `drop-shadow(0 0 6px ${color}80)`;
+  label.textContent = pct + '%';
+  label.style.color = color;
+
+  pill.className = 'result-pill ' + (prob < 0.3 ? 'safe' : 'risk');
+  icon.textContent = prob < 0.3 ? '✅' : '⚠️';
+  text.textContent = prob < 0.3 ? 'Low Risk' : prob < 0.6 ? 'Moderate Risk' : 'High Risk';
+}
+
+function updateInfluence(s) {
+  const factors = [
+    { name: 'Max Heart Rate', val: s.thalach + ' bpm',    pct: Math.round((202-s.thalach)/130*100), color: '#6366f1', inv: true },
+    { name: 'ST Depression',  val: s.oldpeak.toFixed(1),  pct: Math.round(s.oldpeak/6.5*100),       color: '#e84560' },
+    { name: 'Age',            val: s.age + ' yrs',         pct: Math.round((s.age-18)/82*100),        color: '#2dcc8f' },
+    { name: 'Cholesterol',    val: s.chol + ' mg/dl',      pct: Math.round((s.chol-120)/450*100),     color: '#f59e0b' },
+    { name: 'Resting BP',     val: s.trestbps + ' mmHg',   pct: Math.round((s.trestbps-90)/110*100),  color: '#ff8c69' },
+  ];
+  document.getElementById('influenceBars').innerHTML = factors.map(f => `
+    <div class="influence-row">
+      <div class="inf-top">
+        <span class="inf-name">${f.name}</span>
+        <span class="inf-val" style="color:${f.color}">${f.val}</span>
+      </div>
+      <div class="inf-bar-bg">
+        <div class="inf-bar-fill" style="width:${Math.min(f.pct,100)}%;background:${f.color}"></div>
+      </div>
+    </div>`).join('');
+}
+
+// Init
+document.getElementById('s_age').addEventListener('input', e => sv('age', e.target.value, 'yrs'));
+document.getElementById('s_thalach').addEventListener('input', e => sv('thalach', e.target.value, 'bpm'));
+document.getElementById('s_chol').addEventListener('input', e => sv('chol', e.target.value, 'mg/dl'));
+document.getElementById('s_trestbps').addEventListener('input', e => sv('trestbps', e.target.value, 'mmHg'));
+runSim();
+</script>
+</body>
+</html>
