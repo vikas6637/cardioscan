@@ -391,4 +391,4 @@ if __name__ == '__main__':
 else:
     import builtins
     builtins._cs_model, builtins._cs_lambdas = load_or_train(force_retrain=False)
-    application = create_app()
+    application = create_app()  
